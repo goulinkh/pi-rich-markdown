@@ -78,6 +78,17 @@ fallback) and for any terminal font whose name contains "Nerd" or "NF".
 `PI_RICH_MARKDOWN_ICONS=1` or `0` overrides the detection. The name table
 is Nerd Fonts 3.5.1; `node scripts/update-icons.mjs` refreshes it.
 
+To check what your terminal's font can draw, print three of the glyphs:
+
+```sh
+printf '\363\260\227\241 \356\236\250 \357\220\230\n'
+```
+
+You should see a ticked circle, the Rust logo and a git branch. Boxes or
+question marks mean the font has no Nerd Font glyphs: install one from
+[nerdfonts.com](https://www.nerdfonts.com/font-downloads) and select it in
+the terminal.
+
 ## Marks and labels
 
 Some decoration needs nothing from the model. It writes what it would write
@@ -202,6 +213,22 @@ Each block renderer falls back to pi's own rendering when it cannot draw a
 block, and the extension keeps pi's renderer entirely if the methods it
 needs are missing. It relies on pi internals and is tested against pi
 1.5.0; a pi update can change them.
+
+## Troubleshooting
+
+`/md-preview` draws a sample of each feature, which is the quickest way
+to see what is and is not working.
+
+| You see | Cause | Fix |
+|---|---|---|
+| `:nf-md-check:` as text | Icons are off for this terminal, or your font does not have that icon | Run the [glyph check](#icons). If it passes, set `PI_RICH_MARKDOWN_ICONS=1` |
+| Boxes or question marks where icons should be | Icons are on but the font has no Nerd Font glyphs | Install a Nerd Font, or set `PI_RICH_MARKDOWN_ICONS=0` |
+| An icon on a label you did not want one on | The label is in the word list | `PI_RICH_MARKDOWN_LABEL_ICONS=0` |
+| A Mermaid block drawn with box characters | pi's built-in diagrams replaced it first | Set `"markdown": { "mermaid": "off" }` (see [Install](#install)) |
+| A Mermaid block or `$$` math shown as code | The terminal has no Kitty graphics, or the diagram type is not one of the six that render | Use Kitty, Ghostty, Rex or WezTerm; the types are flowchart, sequence, state, class, ER and XY chart |
+| Rules above and below code instead of a tinted panel | The theme has no panel colour, as with the `system` theme when the terminal reports no colours | Pick a theme with `/theme`, such as `dark` |
+| An image that turned blank in the scrollback | It was the oldest when a new image went over the memory budget | Raise `PI_RICH_MARKDOWN_IMAGE_BUDGET_MB` (see [Image memory](#image-memory)) |
+| The model draws no diagrams and uses no icons | It is not told about them outside pi's terminal interface, or when `PI_RICH_MARKDOWN_PROMPT=0` | Unset the variable |
 
 ## Licenses
 
