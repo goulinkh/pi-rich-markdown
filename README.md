@@ -72,6 +72,19 @@ fallback) and for any terminal font whose name contains "Nerd" or "NF".
 `PI_RICH_MARKDOWN_ICONS=1` or `0` overrides the detection. The name table
 is Nerd Fonts 3.5.1; `node scripts/update-icons.mjs` refreshes it.
 
+## What the model is told
+
+In pi's terminal interface the extension adds a short `rendering` section to
+the system prompt: which Mermaid diagram types render, that `$$ … $$` is
+typeset, that tables and callouts render, and the icon shortcode syntax. It
+only names what the terminal can draw, so it is about 670 characters with
+images and icons and about 140 with neither. The text is the same on every
+turn, so it stays in the prompt cache. Print, JSON and RPC runs do not get
+it.
+
+`PI_RICH_MARKDOWN_PROMPT=0` leaves the section out. Everything still
+renders, but the model no longer knows it can use diagrams, math or icons.
+
 ## Copying as Markdown
 
 In fullscreen mode (`tuiMode: "fullscreen"`, pi's default), pi owns mouse

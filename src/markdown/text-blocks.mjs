@@ -18,7 +18,7 @@ export function renderHeading(md, ctx, token, width, nextTokenType) {
   return [...lines, ...spacing(nextTokenType)];
 }
 
-const CALLOUTS = {
+export const CALLOUTS = {
   NOTE: { title: "Note", color: "mdLink", icon: "ℹ" },
   TIP: { title: "Tip", color: "success", icon: "✓" },
   IMPORTANT: { title: "Important", color: "accent", icon: "✱" },

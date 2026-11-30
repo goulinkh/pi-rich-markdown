@@ -10,7 +10,8 @@ import { installScreenLinks } from "./links/screen-links.mjs";
 import { installImageBudget } from "./graphics/pi-images.mjs";
 import { cellDimensionsSource } from "./graphics/cells.mjs";
 import { installMarkdownRenderer } from "./markdown/install.mjs";
-import { renderingSection } from "./prompt.mjs";
+import { promptEnabled, renderingSection } from "./prompt.mjs";
+import { isOff } from "./env.mjs";
 import { iconFontFiles, iconLookup, iconsAvailable, iconStyleFromEnv, stripIcons } from "./icons/nerd-fonts.mjs";
 import { installIconRenderer } from "./icons/render.mjs";
 import { createIconGuard, markdownCodeRanges } from "./icons/guard.mjs";
@@ -109,7 +110,7 @@ export default function richMarkdown(pi: ExtensionAPI) {
   }
 
   // Fullscreen selections copy as the Markdown source of the blocks they cover.
-  if (!/^(0|off|false|no)$/i.test(process.env.PI_RICH_MARKDOWN_COPY ?? "")) {
+  if (!isOff(process.env.PI_RICH_MARKDOWN_COPY)) {
     try {
       installMarkdownCopy({
         tui,
@@ -127,7 +128,7 @@ export default function richMarkdown(pi: ExtensionAPI) {
 
   // Only the interactive TUI renders any of this; print/JSON/RPC output does not.
   pi.on("before_agent_start", (event, ctx) => {
-    if (ctx.mode !== "tui") return;
+    if (ctx.mode !== "tui" || !promptEnabled()) return;
     event.systemPromptOptions.sections.rendering = renderingSection({
       images: tui.getCapabilities().images === "kitty",
       icons,
