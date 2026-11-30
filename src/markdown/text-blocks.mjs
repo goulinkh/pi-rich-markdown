@@ -1,8 +1,11 @@
 // Headings, block quotes, GitHub callouts and lists.
 
-import { spacing } from "./style.mjs";
+import { GLUE, spacing } from "./style.mjs";
 
-/** Headings without "#" markers: the level shows through rules and weight. */
+/**
+ * Headings without "#" markers: the level shows through rules and weight.
+ * A heading that is one known label ("Plan", "Next steps") gets its icon.
+ */
 export function renderHeading(md, ctx, token, width, nextTokenType) {
   const { theme, visibleWidth } = ctx;
   const level = token.depth;
@@ -10,7 +13,8 @@ export function renderHeading(md, ctx, token, width, nextTokenType) {
     ? (text) => theme.fg("mdHeading", theme.bold(text))
     : (text) => theme.bold(text);
   const context = { applyText: style, stylePrefix: md.getStylePrefix(style) };
-  const title = md.renderInlineTokens(token.tokens || [], context);
+  const icon = ctx.labelIcon?.(token.text);
+  const title = (icon ? style(icon) + GLUE : "") + md.renderInlineTokens(token.tokens || [], context);
   const lines = ctx.wrap(title, width);
   const rule = Math.min(width, Math.max(...lines.map(visibleWidth)));
   if (level === 1) lines.push(theme.fg("mdHeading", "━".repeat(rule)));

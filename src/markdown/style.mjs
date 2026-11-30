@@ -27,6 +27,21 @@ export function spacing(nextTokenType) {
   return nextTokenType && nextTokenType !== "space" ? [""] : [];
 }
 
+/**
+ * Joins an icon to the word it marks while lines are wrapped, so the icon is
+ * never left alone at the end of a row. Once wrapped, `unglue` turns it back
+ * into a plain space: terminals that select words by spaces, and copied
+ * text, see nothing unusual.
+ */
+export const GLUE = "\u00a0";
+const ICON = "[\\ue000-\\uf8ff\\u{f0000}-\\u{ffffd}]";
+const SGR = "(?:\\x1b\\[[0-9;:]*m)*";
+const GLUED = new RegExp(`(${ICON}${SGR})${GLUE}|${GLUE}(${SGR}${ICON})`, "gu");
+
+export function unglue(text) {
+  return text.includes(GLUE) ? text.replace(GLUED, (_, icon, after) => (icon ? `${icon} ` : ` ${after}`)) : text;
+}
+
 const CODES = /(\x1b\[[0-9;:]*m|\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\))/;
 const LINK_END = "\x1b]8;;\x1b\\";
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });

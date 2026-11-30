@@ -56,7 +56,8 @@ export function renderTable(md, ctx, token, width, nextTokenType, styleContext) 
     ?? (rows.length && rows.every((r) => NUMERIC.test(ctx.strip(r[i]).trim() || "0")) ? "right" : null));
 
   const natural = header.map((h, i) => Math.max(visibleWidth(h), ...rows.map((r) => visibleWidth(r[i]))));
-  const longestWord = (text) => Math.max(0, ...ctx.strip(text).split(/\s+/).map(visibleWidth));
+  // An icon glued to its word (no-break space) wraps as one word.
+  const longestWord = (text) => Math.max(0, ...ctx.strip(text).split(/[^\S\u00a0]+/).map(visibleWidth));
   const words = header.map((h, i) => Math.min(MAX_WORD, Math.max(longestWord(h), ...rows.map((r) => longestWord(r[i])))));
   const widths = fitColumns(natural.map((w) => Math.max(w, 1)), available, words).map((w) => Math.max(1, w));
   const wrap = (text, i) => md.wrapCellText(text, widths[i], styleContext?.stylePrefix);

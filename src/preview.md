@@ -93,13 +93,28 @@ A block without a language has no label.
 
 ## Icons
 
-With a Nerd Font, `:nf-<set>-<name>:` shortcodes draw as icons. Inside code they stay as written: `:nf-md-check:`.
+With a Nerd Font, `:nf-<set>-<name>:` shortcodes draw as icons. Inside code they stay as written: `:nf-md-check:`. Status icons take the theme's success, warning and error colours.
 
 | Status | Component | Language |
 |---|---|---|
 | :nf-md-check_circle: passing | :nf-md-database: Storage | :nf-dev-rust: Rust |
 | :nf-md-alert: flaky | :nf-cod-terminal: CLI | :nf-md-language_typescript: TypeScript |
 | :nf-md-close_circle: failing | :nf-oct-git_pull_request: Review bot | :nf-md-language_python: Python |
+
+## Marks and labels
+
+Marks take a colour wherever prose uses them: build → test → ship, 212 passed ✓, 1 failed ✗.
+
+**Cause:** a bold label that ends in a colon gets an icon from its word.
+**Fix:** the model writes the plain word, and only the terminal adds the icon.
+
+### Next steps
+
+A heading that is one known label gets its icon too. The connectors of a tree written in prose are dimmed:
+
+release
+├── notes.md
+└── checksums.txt
 
 ## Diagrams
 

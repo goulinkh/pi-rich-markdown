@@ -13,7 +13,8 @@ import { installMarkdownRenderer } from "./markdown/install.mjs";
 import { promptEnabled, renderingSection } from "./prompt.mjs";
 import { isOff } from "./env.mjs";
 import { iconFontFiles, iconLookup, iconsAvailable, iconStyleFromEnv, stripIcons } from "./icons/nerd-fonts.mjs";
-import { installIconRenderer } from "./icons/render.mjs";
+import { labelIcon } from "./icons/labels.mjs";
+import { installInlineRenderer } from "./markdown/inline.mjs";
 import { createIconGuard, markdownCodeRanges } from "./icons/guard.mjs";
 import { installMarkdownCopy } from "./copy/markdown-copy.mjs";
 
@@ -30,6 +31,8 @@ const CELLS = Symbol.for("pi-rich-markdown.cell-dimensions");
  *   image memory under budget (Rex freezes a pane past 64 MiB).
  * - Draws :nf-…: shortcodes as Nerd Font icons on screen, and keeps them out
  *   of files, code and other tool input.
+ * - Colours status icons and marks (✓ ✗ →), and gives known labels
+ *   ("## Plan", "**Cause:**") an icon, without any syntax of its own.
  * - Copies fullscreen selections as the Markdown source of the blocks they cover.
  * - Makes every printed URL a hyperlink, so wrapped URLs stay clickable.
  */
@@ -55,26 +58,6 @@ export default function richMarkdown(pi: ExtensionAPI) {
 
   let ui: ExtensionUIContext | undefined;
   let warned = false;
-  try {
-    installMarkdownRenderer({
-      tui,
-      store,
-      limits,
-      getCellDimensions,
-      getTheme: () => ui?.theme,
-      onError: (error: unknown) => {
-        if (warned) return;
-        warned = true;
-        ui?.notify(`rich-markdown: a block fell back to pi's renderer (${String(error)})`, "warning");
-      },
-    });
-  } catch (error) {
-    pi.on("session_start", (_event, ctx) => ctx.ui.notify(String(error), "warning"));
-  }
-
-  pi.on("session_start", (_event, ctx) => {
-    if (ctx.mode === "tui") ui = ctx.ui;
-  });
 
   const icons = iconsAvailable();
   let lookup: ((name: string) => string | undefined) | undefined;
@@ -90,8 +73,37 @@ export default function richMarkdown(pi: ExtensionAPI) {
     }
     return lookup;
   };
+  // Icons the terminal adds to known labels; the model writes plain words.
+  const labels = icons && !isOff(process.env.PI_RICH_MARKDOWN_LABEL_ICONS);
+  const iconForLabel = (text: string) => {
+    const lookup = labels ? getLookup() : undefined;
+    return lookup ? labelIcon(text, lookup) : undefined;
+  };
+
   try {
-    installIconRenderer({ tui, getLookup });
+    installMarkdownRenderer({
+      tui,
+      store,
+      limits,
+      getCellDimensions,
+      getTheme: () => ui?.theme,
+      labelIcon: iconForLabel,
+      onError: (error: unknown) => {
+        if (warned) return;
+        warned = true;
+        ui?.notify(`rich-markdown: a block fell back to pi's renderer (${String(error)})`, "warning");
+      },
+    });
+  } catch (error) {
+    pi.on("session_start", (_event, ctx) => ctx.ui.notify(String(error), "warning"));
+  }
+
+  pi.on("session_start", (_event, ctx) => {
+    if (ctx.mode === "tui") ui = ctx.ui;
+  });
+
+  try {
+    installInlineRenderer({ tui, getLookup, getTheme: () => ui?.theme, labelIcon: iconForLabel });
   } catch (error) {
     pi.on("session_start", (_event, ctx) => ctx.ui.notify(String(error), "warning"));
   }

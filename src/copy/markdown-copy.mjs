@@ -12,6 +12,8 @@
 // rendered lines, and Markdown.render keeps each block's lines (blocks, keyed
 // by token.raw), which maps rows to source blocks.
 
+import { unglue } from "../markdown/style.mjs";
+
 const PATCHED = Symbol.for("pi-rich-markdown.copy");
 // Prefixes containers add to a component's first or last line.
 const OSC133 = /^(?:\x1b\]133;[A-D][^\x07\x1b]*(?:\x07|\x1b\\))+/;
@@ -177,7 +179,7 @@ function tableCell(block, span, { whole, columns, slice, tui }) {
   if (picked.length === 1 && !picked[0].all) return picked[0].text;
   const cell = group.cells[c];
   if (!cell) return undefined;
-  return tui.stripTerminalSequences(span.md.renderInlineTokens(cell.tokens || [])).trim();
+  return unglue(tui.stripTerminalSequences(span.md.renderInlineTokens(cell.tokens || []))).trim();
 }
 
 const isGraphic = (block) => block.lines.some((l) => l.includes("\x1b_G") || l.includes("\x1b]1337;File="));

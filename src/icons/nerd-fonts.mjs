@@ -121,7 +121,6 @@ export function iconLookup({ files = [], style = "as-written" } = {}) {
   };
 }
 
-/** Replace every known shortcode in plain text; unknown names stay as written. */
 /**
  * Markdown without the shortcodes `lookup` draws as icons, for text that
  * leaves the terminal (a copied selection). Code and unknown names stay.
@@ -135,7 +134,48 @@ export function stripIcons(text, lookup, codeRanges = []) {
   });
 }
 
-export function iconize(text, lookup) {
+const SPACED_SHORTCODE = new RegExp(`( ?)${SHORTCODE.source}( ?)`, "g");
+
+/**
+ * Replace every known shortcode in plain text; unknown names stay as written.
+ * `paint(glyph, name)` styles the drawn icon. `glue` replaces the space that
+ * joins an icon to the word it marks: the next word, or the previous one
+ * when the icon ends the phrase.
+ */
+export function iconize(text, lookup, { paint = (glyph) => glyph, glue = "" } = {}) {
   if (!text.includes(":nf-")) return text;
-  return text.replace(SHORTCODE, (match, name) => lookup(name) ?? match);
+  return text.replace(SPACED_SHORTCODE, (match, before, name, after) => {
+    const glyph = lookup(name);
+    if (!glyph) return match;
+    const icon = paint(glyph, name);
+    if (!glue) return before + icon + after;
+    return after ? before + icon + glue : (before && glue) + icon;
+  });
+}
+
+/** Status icons by theme colour, named without their set or variant (md-check_circle_outline is "check_circle"). */
+const TONES = {
+  success: [
+    "check", "check_all", "check_bold", "check_circle", "check_decagram", "check_square", "checkbox_marked",
+    "checkbox_marked_circle", "circle_check", "square_check", "pass", "pass_filled", "verified", "shield_check",
+    "thumb_up", "thumbsup",
+  ],
+  error: [
+    "close", "close_box", "close_circle", "close_octagon", "close_thick", "x", "x_circle", "xmark", "circle_xmark",
+    "times", "times_circle", "error", "cancel", "ban", "blocked", "no_entry", "alert_octagon", "shield_x",
+    "thumb_down", "thumbsdown",
+  ],
+  warning: [
+    "alert", "alert_box", "alert_circle", "alert_decagram", "alert_rhombus", "warning", "exclamation_triangle",
+    "triangle_exclamation", "exclamation_circle", "circle_exclamation", "shield_alert",
+  ],
+};
+const TONE_OF = new Map(Object.entries(TONES).flatMap(([tone, stems]) => stems.map((stem) => [stem, tone])));
+
+/** Every status icon stem with its theme colour, for tests. */
+export const iconTones = () => new Map(TONE_OF);
+
+/** The theme colour a status icon is drawn in ("success", "error", "warning"), or undefined. */
+export function iconTone(name) {
+  return TONE_OF.get(name.slice(name.indexOf("-") + 1).replace(/_(?:outline|o|fill)$/, ""));
 }

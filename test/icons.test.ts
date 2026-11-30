@@ -7,8 +7,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { iconize, iconLookup, iconNames, iconsAvailable, iconStyleFromEnv, styledNames, stripIcons } from "../src/icons/nerd-fonts.mjs";
-import { installIconRenderer } from "../src/icons/render.mjs";
+import { iconize, iconLookup, iconNames, iconsAvailable, iconStyleFromEnv, iconTone, iconTones, styledNames, stripIcons } from "../src/icons/nerd-fonts.mjs";
+import { labelIcon, labelIconName, labelWords } from "../src/icons/labels.mjs";
+import { installInlineRenderer } from "../src/markdown/inline.mjs";
 import { createIconGuard, iconShortcodes, shortcodesAdded, markdownCodeRanges } from "../src/icons/guard.mjs";
 import { fontCoverage } from "../src/graphics/terminal-font.mjs";
 import { installMarkdownRenderer } from "../src/markdown/install.mjs";
@@ -74,8 +75,18 @@ const pi = join(execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim()
 const tui = await import(pathToFileURL(join(pi, "node_modules/@earendil-works/pi-tui/dist/index.js")).href);
 const themes = await import(pathToFileURL(join(pi, "dist/modes/interactive/theme/theme.js")).href);
 let iconsOn = true;
-const render = (text: string, width = 60) =>
-  new tui.Markdown(text, 0, 0, themes.getMarkdownTheme()).render(width).map((l: string) => tui.stripTerminalSequences(l).trimEnd());
+let labelsOn = true;
+let faintDim = false;
+// pi's system theme draws "dim" as faint text, which ends by turning bold off too.
+const faint = new Proxy({}, {
+  get: (_target, key) => (key === "fg"
+    ? (color: string, text: string) => (color === "dim" ? `\x1b[2m${text}\x1b[22;39m` : themes.theme.fg(color, text))
+    : themes.theme[key]),
+});
+const activeTheme = () => (faintDim ? faint : themes.theme);
+const forLabel = (text: string) => (labelsOn ? labelIcon(text, lookup) : undefined);
+const styled = (text: string, width = 60) => new tui.Markdown(text, 0, 0, themes.getMarkdownTheme()).render(width);
+const render = (text: string, width = 60) => styled(text, width).map((l: string) => tui.stripTerminalSequences(l).trimEnd());
 
 describe("rendering", () => {
   const restore: Array<() => void> = [];
@@ -83,8 +94,8 @@ describe("rendering", () => {
     themes.initTheme("dark");
     tui.setCapabilities({ images: null, trueColor: true, hyperlinks: false });
     const limits = limitsFromEnv({});
-    restore.push(installMarkdownRenderer({ tui, limits, store: new KittyImageStore(limits), getTheme: () => themes.theme }));
-    restore.push(installIconRenderer({ tui, getLookup: () => (iconsOn ? lookup : undefined) }));
+    restore.push(installMarkdownRenderer({ tui, limits, store: new KittyImageStore(limits), getTheme: () => themes.theme, labelIcon: forLabel }));
+    restore.push(installInlineRenderer({ tui, getLookup: () => (iconsOn ? lookup : undefined), getTheme: activeTheme, labelIcon: forLabel }));
   });
   after(() => restore.reverse().forEach((r) => r()));
 
@@ -117,10 +128,103 @@ describe("rendering", () => {
     iconsOn = false;
     try {
       assert.match(render("ok :nf-md-check:").join("\n"), /ok :nf-md-check:/);
+      assert.deepEqual(render("**Cause:** x"), ["Cause: x"]);
     } finally {
       iconsOn = true;
     }
   });
+
+  test("an icon wraps with the word it marks, and is drawn with a plain space", () => {
+    assert.deepEqual(render("aaaa bbbb cccc :nf-md-check: Done dddd", 17), ["aaaa bbbb cccc", `${CHECK} Done dddd`]);
+    assert.deepEqual(render("aaaa bbbb cccc Done :nf-md-check:", 20), ["aaaa bbbb cccc", `Done ${CHECK}`]);
+    const everywhere = styled("# :nf-md-check: a\n\n- :nf-md-check: b\n\n> :nf-md-check: c\n\n> [!TIP]\n> :nf-md-check: d\n\n| :nf-md-check: e |\n|---|\n| **Fix:** :nf-md-check: f |").join("\n");
+    assert.equal((everywhere.match(new RegExp(CHECK, "g")) ?? []).length, 6);
+    assert.ok(!everywhere.includes("\u00a0"));
+  });
+
+  test("a table column is as wide as an icon with its word", () => {
+    // Two columns too many for both to fit: each keeps its longest word, here the icon with "passing".
+    const lines = render("| State | Notes |\n|---|---|\n| :nf-md-check: passing | configuration options to reload |", 25);
+    assert.ok(lines.some((l: string) => l.startsWith(`${CHECK} passing `)), lines.join("\n"));
+  });
+
+  test("status icons take the theme's success, warning and error colours", () => {
+    const out = styled("a :nf-md-check_circle_outline: b :nf-oct-alert: c :nf-fa-times_circle_o: d :nf-dev-rust: e").join("\n");
+    const fg = (color: string, name: string) => themes.theme.fg(color, lookup(name));
+    assert.ok(out.includes(`a ${fg("success", "md-check_circle_outline")} b ${fg("warning", "oct-alert")} c ${fg("error", "fa-times_circle_o")} d ${RUST} e`), JSON.stringify(out));
+  });
+
+  test("marks take a colour in prose and leave the style around them alone", () => {
+    const fg = (color: string, text: string) => themes.theme.fg(color, text);
+    const out = styled("build → test ✓ lint ✗\n\n`a → b` and [x → y](https://example.com)\n\nsrc\n├── a.ts\n└── b.ts\n\n### Build → ship\n\n- deploy → *verify ✓*").join("\n");
+    assert.ok(out.includes(`build ${fg("accent", "→")} test ${fg("success", "✓")} lint ${fg("error", "✗")}`), JSON.stringify(out));
+    assert.ok(out.includes(`deploy ${fg("accent", "→")} `) && out.includes(`verify ${fg("success", "✓")}`), "nested text is coloured once");
+    assert.ok(out.includes("a → b"), "code stays as written");
+    assert.ok(out.includes("x → y"), "a link keeps its own colour");
+    assert.ok(out.includes(`${fg("dim", "├──")} a.ts`) && out.includes(`${fg("dim", "└──")} b.ts`));
+    const heading = themes.theme.fg("mdHeading", themes.theme.bold("\u0000")).split("\u0000")[0];
+    assert.ok(out.includes(`${fg("accent", "→")}${heading} ship`), "the heading style resumes after the mark");
+  });
+
+  test("bold text stays bold after a mark drawn faint", () => {
+    faintDim = true;
+    try {
+      const out = styled("**tree ├── leaf** after").join("\n");
+      assert.ok(out.includes("\x1b[2m├──\x1b[22;39m\x1b[1m leaf"), JSON.stringify(out));
+    } finally {
+      faintDim = false;
+    }
+  });
+
+  test("a bold label ending in a colon gets an icon from its word", () => {
+    const icon = (word: string) => labelIcon(word, lookup);
+    assert.ok(icon("cause") && icon("fix") && icon("next"));
+    assert.deepEqual(render("**Cause:** empty rows\n\n- **Fix**: backfill them\n\nMigration stopped. **Next:** a dry run."), [
+      `${icon("cause")} Cause: empty rows`, "", `• ${icon("fix")} Fix: backfill them`, "", `Migration stopped. ${icon("next")} Next: a dry run.`,
+    ]);
+  });
+
+  test("a heading that is one known label gets its icon", () => {
+    const out = render("## Next steps\n\ntext\n\n### Plan:\n\ntext");
+    assert.equal(out[0], `${labelIcon("next steps", lookup)} Next steps`);
+    assert.equal(out[1], "─".repeat(12), "the rule covers the icon");
+    assert.ok(out.includes(`${labelIcon("plan", lookup)} Plan:`));
+  });
+
+  test("other bold text and headings stay as written", () => {
+    const text = "**Fix** the test, see **Cause** above.\n\n**Fixture:** x\n\n**Fix it:** y\n\n## Planning the fix\n\n`**Fix:**`";
+    assert.doesNotMatch(render(text).join("\n"), /[\ue000-\uf8ff\u{f0000}-\u{ffffd}]/u);
+    assert.deepEqual(render("**:nf-dev-rust: Cause:** own icon"), [`${RUST} Cause: own icon`]);
+  });
+
+  test("label icons can be turned off", () => {
+    labelsOn = false;
+    try {
+      assert.deepEqual(render("## Plan\n\n**Cause:** x :nf-md-check:"), ["Plan", "────", "", `Cause: x ${CHECK}`]);
+    } finally {
+      labelsOn = true;
+    }
+  });
+});
+
+test("status icons are found by name, whatever the set or variant", () => {
+  assert.equal(iconTone("md-check_circle_outline"), "success");
+  assert.equal(iconTone("fa-check_circle_o"), "success");
+  assert.equal(iconTone("oct-x_circle_fill"), "error");
+  assert.equal(iconTone("cod-warning"), "warning");
+  assert.equal(iconTone("md-checkbook"), undefined);
+  assert.equal(iconTone("dev-rust"), undefined);
+  const stems = new Set([...iconNames().keys()].map((name) => name.slice(name.indexOf("-") + 1)));
+  for (const stem of iconTones().keys()) assert.ok(stems.has(stem), `${stem} is not an icon in any set`);
+});
+
+test("labels are known words on their own, and every label icon exists", () => {
+  assert.equal(labelIconName("Cause:"), "md-flash");
+  assert.equal(labelIconName("  next   STEPS : "), "md-arrow_right_circle");
+  assert.equal(labelIconName("Causes"), undefined);
+  assert.equal(labelIconName("The cause"), undefined);
+  assert.ok(labelWords().size > 40);
+  for (const [word, name] of labelWords()) assert.ok(iconNames().has(name), `${word}: nf-${name} is not an icon`);
 });
 
 // The guard.

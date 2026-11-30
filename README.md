@@ -22,6 +22,10 @@ Answers render with their structure, not their syntax:
   diagrams have text over SSH and on machines without fonts.
 - **Nerd Font icons**: the model can write `:nf-md-check_circle:` and you
   see the icon. See [Icons](#icons).
+- **Marks and labels**: `✓`, `✗`, arrows and status icons take your theme's
+  colours, and a label such as `**Cause:**` or `## Next steps` gets an icon.
+  The model is told nothing about either. See
+  [Marks and labels](#marks-and-labels).
 - **Links that survive wrapping**: every URL on screen is a terminal
   hyperlink, including in tool output, code and dialogs such as `/btw`. A
   long URL that wraps opens in full from any of its rows. See
@@ -66,11 +70,32 @@ official cheat-sheet names: `:nf-md-check_circle:`, `:nf-dev-rust:`,
   `_o`, and Octicons without `_fill`. Set `PI_RICH_MARKDOWN_ICON_STYLE` to
   `filled` for the opposite, or `as-written` to draw exactly what the model
   wrote.
+- **Kept with its word.** An icon and the word next to it wrap together, so
+  a row never ends on an icon whose word starts the next one.
 
 Icons are on for Rex, Ghostty, Kitty and WezTerm (they bundle a Nerd Font
 fallback) and for any terminal font whose name contains "Nerd" or "NF".
 `PI_RICH_MARKDOWN_ICONS=1` or `0` overrides the detection. The name table
 is Nerd Fonts 3.5.1; `node scripts/update-icons.mjs` refreshes it.
+
+## Marks and labels
+
+Some decoration needs nothing from the model. It writes what it would write
+anyway and the terminal adds the rest, so none of this is in the prompt or
+in the session.
+
+- **Status colours.** Icons for success, warning and failure (`check`,
+  `alert`, `close_circle` and their variants, in any icon set) take your
+  theme's success, warning and error colours. So do `✓` and `✗`. Arrows
+  (`→ ← ↔ ⇒`) take the accent colour, and the `├──` and `└──` lines of a
+  file tree are dimmed. Code and link text keep their own colours.
+- **Label icons.** Bold text that ends in a colon (`**Cause:**`, `**Fix**:`)
+  and a heading that is one label (`## Next steps`) get an icon in front
+  when the label is a known word: summary, cause, fix, plan, next steps,
+  risks, result and about sixty more, listed in `src/icons/labels.mjs`.
+  Other bold text and longer headings stay as written. The list is English
+  only. Label icons need [icons](#icons) to be on, and
+  `PI_RICH_MARKDOWN_LABEL_ICONS=0` turns them off.
 
 ## What the model is told
 
@@ -165,7 +190,8 @@ pi has no API for replacing its Markdown renderer; its Markdown transformer
 hook can only rewrite the text before pi draws it. Extensions share pi's
 `@earendil-works/pi-tui` module, so this extension replaces
 `Markdown.prototype.renderToken`, `Markdown.prototype.renderInlineTokens`
-(icons, links in code), `Text.prototype.render` (links in tool output),
+(icons, marks, labels, links in code), `Text.prototype.render` (links in
+tool output),
 `Image.prototype.render`,
 `TuiAltScreen.prototype.getActiveSelectionText` (copying) and pi's
 `compositeOverlays` (dialogs over images, links on screen) directly.
