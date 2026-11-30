@@ -15,6 +15,14 @@ const tui = await import(pathToFileURL(join(pi, "node_modules/@earendil-works/pi
 const themes = await import(pathToFileURL(join(pi, "dist/modes/interactive/theme/theme.js")).href);
 
 let themeOn = true;
+let panelOn = true;
+// A theme that leaves the panel colour to the terminal, as pi's system theme
+// does when the terminal reports no colours.
+const untinted = new Proxy({}, {
+  get: (_target, key) => (key === "getBgAnsi"
+    ? (name: string) => (name === "toolPendingBg" ? "\x1b[49m" : themes.theme.getBgAnsi(name))
+    : themes.theme[key]),
+});
 const errors: unknown[] = [];
 let restore: () => void;
 
@@ -25,7 +33,7 @@ before(() => {
   const limits = limitsFromEnv({});
   restore = installMarkdownRenderer({
     tui, limits, store: new KittyImageStore(limits),
-    getTheme: () => (themeOn ? themes.theme : undefined),
+    getTheme: () => (!themeOn ? undefined : panelOn ? themes.theme : untinted),
     onError: (e: unknown) => errors.push(e),
   });
 });
@@ -73,6 +81,19 @@ test("long code lines wrap without losing characters", () => {
   const out = plain(render("```\n" + code + "\n```", 30)).slice(1, -1);
   const joined = out.map((l, i) => (i === 0 ? l.slice(1) : l.slice(3))).join("").trimEnd();
   assert.equal(joined.replace(/\s+$/, ""), code);
+});
+
+test("a theme without a panel colour bounds code with rules instead of a tint", () => {
+  panelOn = false;
+  try {
+    const out = render("```ts\nconst answer = 42;\n```\n\n```\n" + "x".repeat(40) + "\n```", 30);
+    const rule = "─".repeat(30);
+    assert.deepEqual(plain(out), [rule, " ts", " const answer = 42;", rule, "", rule, ` ${"x".repeat(28)}`, ` ↪ ${"x".repeat(12)}`, rule]);
+    assert.ok(!out.join("").includes("\x1b[48;"), "no background colour");
+    assert.ok(out[0].startsWith(themes.theme.fg("borderMuted", rule)), "rules in the border colour, not a guessed background");
+  } finally {
+    panelOn = true;
+  }
 });
 
 test("hardWrap carries styles into each chunk", () => {

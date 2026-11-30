@@ -185,17 +185,22 @@ const isGraphic = (block) => block.lines.some((l) => l.includes("\x1b_G") || l.i
 /**
  * Source lines behind the selected rows of a code panel (see markdown/code.mjs:
  * an edge row, the language row, one row per line plus "↪ " continuation rows,
- * an edge row, spacing). undefined when the block was drawn some other way.
+ * an edge row, spacing; the edges are rules on themes without a panel colour).
+ * undefined when the block was drawn some other way.
  */
 function codeLines(block, spanStart, selectedRows, whole) {
   const at = (i) => whole(spanStart + block.start + i).trim();
   const n = block.end - block.start;
-  if (!/^▄+$/.test(at(0))) return undefined;
+  // The closing edge is as long as the opening one; a code line of the same
+  // characters is shorter, because rows are indented inside the block.
+  const opening = at(0);
+  const closing = /^▄+$/.test(opening) ? "▀".repeat(opening.length) : /^─+$/.test(opening) ? opening : undefined;
+  if (!closing) return undefined;
   const source = block.token.text.split("\n");
   let i = block.token.lang?.trim() ? 2 : 1;
   const picked = new Set();
   let line = -1;
-  for (; i < n && !/^▀+$/.test(at(i)); i++) {
+  for (; i < n && at(i) !== closing; i++) {
     if (!at(i).startsWith("↪ ")) line++;
     if (selectedRows.includes(spanStart + block.start + i) && line >= 0) picked.add(line);
   }

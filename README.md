@@ -8,7 +8,8 @@ Answers render with their structure, not their syntax:
   aligned right. Terminals too narrow for columns get one card per row.
 - **Code blocks** as a tinted panel with pi's syntax highlighting, a quiet
   language label and no ``` fences. Long lines wrap with a `↪` mark and
-  keep every character.
+  keep every character. A theme without a panel colour gets a thin rule
+  above and below the code instead of a tint.
 - **Headings** without `#` markers; levels 1 and 2 get a rule underneath.
 - **Callouts**: GitHub's `> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING` and
   `CAUTION` get a coloured bar and title.

@@ -71,11 +71,18 @@ function transcript(width = 60, answer = ANSWER) {
 
 describe("copy as Markdown", () => {
   let restore: () => void;
+  let panelOn = true;
+  // A theme without a panel colour: code is bounded by rules (see markdown/code.mjs).
+  const untinted = new Proxy({}, {
+    get: (_target, key) => (key === "getBgAnsi"
+      ? (name: string) => (name === "toolPendingBg" ? "\x1b[49m" : themes.theme.getBgAnsi(name))
+      : themes.theme[key]),
+  });
   before(() => {
     themes.initTheme("dark");
     tui.setCapabilities({ images: null, trueColor: true, hyperlinks: false });
     const limits = limitsFromEnv({});
-    restore = installMarkdownRenderer({ tui, limits, store: new KittyImageStore(limits), getTheme: () => themes.theme });
+    restore = installMarkdownRenderer({ tui, limits, store: new KittyImageStore(limits), getTheme: () => (panelOn ? themes.theme : untinted) });
   });
   after(() => restore());
 
@@ -105,6 +112,31 @@ describe("copy as Markdown", () => {
   test("lines inside a code panel copy as their source lines", () => {
     const t = transcript();
     assert.equal(t.select(t.rowOf("let y"), 0, t.rowOf("let y"), 8), "let y = 2;");
+  });
+
+  test("lines inside a code block bounded by rules copy as their source lines", () => {
+    panelOn = false;
+    try {
+      const t = transcript();
+      assert.ok(/^ ─+ $/.test(t.plain[t.rowOf("const x") - 2]), "drawn with rules");
+      assert.equal(t.select(t.rowOf("let y"), 0, t.rowOf("let y"), 8), "let y = 2;");
+      assert.equal(t.select(t.rowOf("const x") - 2, 0, t.rowOf("let y") + 1, 60), "```ts\nconst x = 1;\nlet y = 2;\n```");
+    } finally {
+      panelOn = true;
+    }
+  });
+
+  test("a code line made of rule characters is not taken for the end of the block", () => {
+    const answer = "```\ntitle\n──────\nlast line\n```";
+    for (const tinted of [true, false]) {
+      panelOn = tinted;
+      try {
+        const t = transcript(60, answer.replace("title", "plan title"));
+        assert.equal(t.select(t.rowOf("last line"), 0, t.rowOf("last line"), 8), "last line", tinted ? "tinted" : "rules");
+      } finally {
+        panelOn = true;
+      }
+    }
   });
 
   test("part of a paragraph copies as pi copies it", () => {

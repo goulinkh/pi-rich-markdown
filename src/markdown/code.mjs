@@ -1,6 +1,10 @@
 // Code blocks as a tinted panel: no ``` fences, the language as a quiet label,
 // half-block edges so the panel reads as one shape. Long lines wrap with a
 // continuation mark instead of breaking the panel.
+//
+// A theme can leave the panel colour to the terminal (pi's system theme does
+// when the terminal reports no colours). Nothing can be tinted then, so thin
+// rules bound the block instead.
 
 import { hardWrap, keepBackground, spacing } from "./style.mjs";
 import { linkify } from "../links/linkify.mjs";
@@ -11,13 +15,15 @@ export function renderCode(md, ctx, token, width, nextTokenType) {
   const { theme, visibleWidth } = ctx;
   if (width < 8) return undefined;
   const bg = theme.getBgAnsi(PANEL);
+  const tinted = !!bg && bg !== "\x1b[49m";
   const panelColor = theme.colors[PANEL];
   const inner = width - 2;
   const row = (content = "") => {
+    if (!tinted) return ` ${content}`;
     const text = keepBackground(content, bg);
     return `${bg} ${text}${bg}${" ".repeat(Math.max(0, inner - visibleWidth(content)))} \x1b[49m`;
   };
-  const edge = (glyph) => theme.style(glyph.repeat(width), { fg: panelColor });
+  const edge = (glyph) => (tinted ? theme.style(glyph.repeat(width), { fg: panelColor }) : theme.fg("borderMuted", "─".repeat(width)));
 
   const lines = [edge("▄")];
   const lang = token.lang?.trim().split(/\s+/, 1)[0];
